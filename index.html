@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Govee H5179 Live Monitor</title>
+  <title>H5179 Live</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -11,11 +12,9 @@
       --border: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-hover: #0ea5e9;
-      --good: #22c55e;
-      --warn: #f59e0b;
-      --bad: #ef4444;
+      --temp: #38bdf8;
+      --hum: #34d399;
+      --err: #f87171;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -25,831 +24,398 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 1.5rem 1rem 3rem;
-      line-height: 1.5;
+      padding: 1.25rem;
+      display: flex;
+      justify-content: center;
     }
 
-    .container {
-      max-width: 780px;
-      margin: 0 auto;
+    main {
+      width: 100%;
+      max-width: 760px;
       display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: 1rem;
     }
 
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-    }
-
-    h1 {
-      font-size: 1.4rem;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .badge {
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.2rem 0.55rem;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-    }
-
-    .unit-toggle {
-      display: flex;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-    }
-
-    .unit-toggle button {
-      background: transparent;
-      color: var(--muted);
-      border: none;
-      padding: 0.4rem 0.8rem;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.85rem;
-    }
-
-    .unit-toggle button.active {
-      background: var(--accent);
-      color: #0f172a;
-    }
-
-    .tabs {
+    .readings {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0.5rem;
-      background: var(--card);
-      padding: 0.35rem;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-
-    .tab-btn {
-      background: transparent;
-      color: var(--muted);
-      border: none;
-      padding: 0.65rem 1rem;
-      border-radius: 7px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, color 0.15s;
-    }
-
-    .tab-btn.active {
-      background: #0f172a;
-      color: var(--text);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      gap: 1rem;
     }
 
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.25rem;
+      border-radius: 14px;
+      padding: 1.25rem 1.4rem;
     }
 
-    .hidden { display: none !important; }
-
-    .form-grid {
-      display: grid;
-      gap: 0.9rem;
-    }
-
-    label {
-      display: block;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-bottom: 0.3rem;
-      font-weight: 500;
-    }
-
-    input, select {
-      width: 100%;
-      background: #0f172a;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.6rem 0.75rem;
-      font-size: 0.9rem;
-      outline: none;
-    }
-
-    input:focus, select:focus {
-      border-color: var(--accent);
-    }
-
-    .row {
-      display: flex;
-      gap: 0.65rem;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .btn {
-      background: var(--accent);
-      color: #0f172a;
-      border: none;
-      border-radius: 8px;
-      padding: 0.65rem 1.1rem;
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-
-    .btn:hover { background: var(--accent-hover); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .btn-secondary {
-      background: transparent;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover { background: rgba(255, 255, 255, 0.06); }
-
-    .hint {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 0.35rem;
-    }
-
-    .status-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      font-size: 0.85rem;
-      color: var(--muted);
-      padding-bottom: 0.9rem;
-      margin-bottom: 1rem;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .status-dot {
-      display: inline-block;
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--muted);
-      margin-right: 0.45rem;
-    }
-
-    .status-dot.online { background: var(--good); box-shadow: 0 0 8px var(--good); }
-    .status-dot.error { background: var(--bad); }
-
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 0.9rem;
-    }
-
-    .metric-box {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1rem;
-    }
-
-    .metric-label {
+    .label {
       font-size: 0.78rem;
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
       color: var(--muted);
       margin-bottom: 0.35rem;
     }
 
-    .metric-value {
-      font-size: 2rem;
+    .value {
+      font-size: clamp(2.1rem, 6vw, 3.2rem);
       font-weight: 700;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
     }
 
-    .metric-sub {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 0.25rem;
+    .value.temp { color: var(--temp); }
+    .value.hum  { color: var(--hum); }
+
+    .chart-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
     }
 
-    .chart-wrap {
-      margin-top: 1.25rem;
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.9rem;
-    }
-
-    .chart-header {
+    .bar {
       display: flex;
       justify-content: space-between;
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-bottom: 0.5rem;
-    }
-
-    svg.sparkline {
-      width: 100%;
-      height: 110px;
-      display: block;
-    }
-
-    .alert {
-      padding: 0.75rem 0.9rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      color: #fca5a5;
-    }
-
-    .checkbox-row {
-      display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.5rem;
       font-size: 0.82rem;
       color: var(--muted);
     }
 
-    .checkbox-row input {
-      width: auto;
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
     }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      margin-right: 0.4rem;
+    }
+    .dot.ok { background: var(--hum); }
+    .dot.err { background: var(--err); }
+
+    button {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--temp); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .chart-box {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+
+    .error {
+      color: var(--err);
+      font-size: 0.82rem;
+      display: none;
+    }
+    .error.show { display: block; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>Govee Monitor <span class="badge">H5179</span></h1>
-      <div class="unit-toggle" aria-label="Temperature Unit">
-        <button id="btnC" class="active" type="button">°C</button>
-        <button id="btnF" type="button">°F</button>
+  <main>
+    <section class="readings">
+      <div class="card">
+        <div class="label">Temperature</div>
+        <div id="tempVal" class="value temp">--</div>
       </div>
-    </header>
-
-    <div class="tabs">
-      <button id="tabCloud" class="tab-btn active" type="button">Cloud API (Wi-Fi)</button>
-      <button id="tabBle" class="tab-btn" type="button">Web Bluetooth (Local)</button>
-    </div>
-
-    <!-- CLOUD API PANEL -->
-    <section id="panelCloud" class="card">
-      <div class="form-grid">
-        <div>
-          <label for="apiKey">Govee API Key (saved locally in your browser only)</label>
-          <input id="apiKey" type="password" placeholder="Paste your Govee Developer API key" autocomplete="off" />
-        </div>
-
-        <div>
-          <label for="proxyUrl">CORS Proxy URL (required for GitHub Pages)</label>
-          <input id="proxyUrl" type="url" placeholder="https://your-worker.your-subdomain.workers.dev" />
-          <div class="hint">
-            Leave blank only if testing without browser CORS restrictions. Otherwise enter your Cloudflare Worker proxy URL.
-          </div>
-        </div>
-
-        <div class="row">
-          <button id="btnDiscover" class="btn" type="button">1. Find H5179 Sensors</button>
-          <button id="btnFetchNow" class="btn btn-secondary" type="button">Refresh Reading</button>
-          <button id="btnTogglePoll" class="btn btn-secondary" type="button">Start Auto-Refresh (60s)</button>
-        </div>
-
-        <div id="deviceSelectWrap" class="hidden">
-          <label for="deviceSelect">Detected H5179 Device</label>
-          <select id="deviceSelect"></select>
-        </div>
-
-        <div>
-          <label for="manualDeviceId">Or enter Device ID / MAC manually</label>
-          <input id="manualDeviceId" type="text" placeholder="e.g. AA:BB:CC:DD:EE:FF:00:11" />
-        </div>
-
-        <label class="checkbox-row">
-          <input id="apiReportsCelsius" type="checkbox" />
-          My Govee API already returns °C (unchecked = default °F from Govee OpenAPI)
-        </label>
+      <div class="card">
+        <div class="label">Humidity</div>
+        <div id="humVal" class="value hum">--</div>
       </div>
     </section>
 
-    <!-- WEB BLUETOOTH PANEL -->
-    <section id="panelBle" class="card hidden">
-      <div class="form-grid">
-        <p class="hint" style="margin-top: 0;">
-          Reads live H5179 Bluetooth advertisements directly over HTTPS (no API key or proxy needed).
-          Works in Chrome/Edge on Desktop or Android with
-          <code>chrome://flags/#enable-experimental-web-platform-features</code> enabled.
-        </p>
-        <div class="row">
-          <button id="btnBleConnect" class="btn" type="button">Scan &amp; Listen (H5179)</button>
-          <button id="btnBleAny" class="btn btn-secondary" type="button">Scan All Devices</button>
-          <button id="btnBleStop" class="btn btn-secondary hidden" type="button">Stop Listening</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ERROR BOX -->
-    <div id="errorBox" class="alert hidden"></div>
-
-    <!-- LIVE DISPLAY CARD -->
-    <section class="card">
-      <div class="status-bar">
+    <section class="card chart-card">
+      <div class="bar">
         <div>
-          <span id="statusDot" class="status-dot"></span>
-          <span id="statusText">Waiting for data...</span>
+          <span id="dot" class="dot"></span>
+          <span id="status">Connecting...</span>
         </div>
-        <div id="lastUpdated">Never updated</div>
-      </div>
-
-      <div class="metrics">
-        <div class="metric-box">
-          <div class="metric-label">Temperature</div>
-          <div id="valTemp" class="metric-value">--</div>
-          <div id="subTemp" class="metric-sub">--</div>
-        </div>
-
-        <div class="metric-box">
-          <div class="metric-label">Humidity</div>
-          <div id="valHum" class="metric-value">--</div>
-          <div id="subHum" class="metric-sub">Comfort: --</div>
-        </div>
-
-        <div class="metric-box">
-          <div class="metric-label">Dew Point</div>
-          <div id="valDew" class="metric-value">--</div>
-          <div class="metric-sub">Calculated</div>
-        </div>
-
-        <div class="metric-box">
-          <div class="metric-label">Battery / Signal</div>
-          <div id="valExtra" class="metric-value">--</div>
-          <div id="subExtra" class="metric-sub">BLE only for battery</div>
+        <div class="controls">
+          <button id="unitBtn" type="button">°C</button>
+          <button id="refreshBtn" type="button">Refresh</button>
         </div>
       </div>
 
-      <div class="chart-wrap">
-        <div class="chart-header">
-          <span>Session Temperature Trend (<span id="chartCount">0</span> pts)</span>
-          <span id="chartRange">--</span>
-        </div>
-        <svg id="sparkline" class="sparkline" viewBox="0 0 600 110" preserveAspectRatio="none"></svg>
+      <div id="errorMsg" class="error"></div>
+
+      <div class="chart-box">
+        <canvas id="liveChart"></canvas>
       </div>
     </section>
-  </div>
+  </main>
 
   <script>
-    // ---------- State ----------
-    const state = {
-      unit: localStorage.getItem('govee_unit') || 'C',
-      lastTempC: null,
-      lastHumidity: null,
-      lastBattery: null,
-      lastRssi: null,
-      history: [], // { ts, tempC, humidity }
-      pollTimer: null,
-      bleAbortController: null,
-    };
+    // ================= CONFIG =================
+    const API_KEY = "0b0676aa-74de-49dc-bfec-1a79bddba306";
+    // Paste your Cloudflare Worker proxy URL here (required on GitHub Pages for CORS):
+    const PROXY_URL = "";
+    // Fastest safe polling under Govee's 10 req/min per-device limit (7s).
+    // Note: for 24/7 continuous viewing without hitting the 10,000 req/day cap, use 9000 (9s).
+    const REFRESH_MS = 7000;
+    const API_RETURNS_CELSIUS = false; // Govee OpenAPI returns °F by default
+    const MAX_POINTS = 180;
+    // ==========================================
 
-    // ---------- DOM Refs ----------
+    const STORAGE_KEY = "h5179_live_history_v1";
+    const BASE_URL = (PROXY_URL.trim().replace(/\/+$/, "")) || "https://openapi.api.govee.com";
+
+    let unit = localStorage.getItem("h5179_unit") || "C";
+    let deviceId = null;
+    let deviceSku = "H5179";
+    let inFlight = false;
+    let timerId = null;
+
+    // Load saved chart history from this browser
+    let history = [];
+    try {
+      history = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]").slice(-MAX_POINTS);
+    } catch { history = []; }
+
     const els = {
-      btnC: document.getElementById('btnC'),
-      btnF: document.getElementById('btnF'),
-      tabCloud: document.getElementById('tabCloud'),
-      tabBle: document.getElementById('tabBle'),
-      panelCloud: document.getElementById('panelCloud'),
-      panelBle: document.getElementById('panelBle'),
-      apiKey: document.getElementById('apiKey'),
-      proxyUrl: document.getElementById('proxyUrl'),
-      apiReportsCelsius: document.getElementById('apiReportsCelsius'),
-      btnDiscover: document.getElementById('btnDiscover'),
-      btnFetchNow: document.getElementById('btnFetchNow'),
-      btnTogglePoll: document.getElementById('btnTogglePoll'),
-      deviceSelectWrap: document.getElementById('deviceSelectWrap'),
-      deviceSelect: document.getElementById('deviceSelect'),
-      manualDeviceId: document.getElementById('manualDeviceId'),
-      btnBleConnect: document.getElementById('btnBleConnect'),
-      btnBleAny: document.getElementById('btnBleAny'),
-      btnBleStop: document.getElementById('btnBleStop'),
-      errorBox: document.getElementById('errorBox'),
-      statusDot: document.getElementById('statusDot'),
-      statusText: document.getElementById('statusText'),
-      lastUpdated: document.getElementById('lastUpdated'),
-      valTemp: document.getElementById('valTemp'),
-      subTemp: document.getElementById('subTemp'),
-      valHum: document.getElementById('valHum'),
-      subHum: document.getElementById('subHum'),
-      valDew: document.getElementById('valDew'),
-      valExtra: document.getElementById('valExtra'),
-      subExtra: document.getElementById('subExtra'),
-      sparkline: document.getElementById('sparkline'),
-      chartCount: document.getElementById('chartCount'),
-      chartRange: document.getElementById('chartRange'),
+      tempVal: document.getElementById("tempVal"),
+      humVal: document.getElementById("humVal"),
+      dot: document.getElementById("dot"),
+      status: document.getElementById("status"),
+      errorMsg: document.getElementById("errorMsg"),
+      unitBtn: document.getElementById("unitBtn"),
+      refreshBtn: document.getElementById("refreshBtn"),
     };
 
-    // ---------- Restore Saved Settings ----------
-    els.apiKey.value = localStorage.getItem('govee_api_key') || '';
-    els.proxyUrl.value = localStorage.getItem('govee_proxy_url') || '';
-    els.manualDeviceId.value = localStorage.getItem('govee_device_id') || '';
-    els.apiReportsCelsius.checked = localStorage.getItem('govee_api_c') === 'true';
-
-    els.apiKey.addEventListener('change', () => localStorage.setItem('govee_api_key', els.apiKey.value.trim()));
-    els.proxyUrl.addEventListener('change', () => localStorage.setItem('govee_proxy_url', els.proxyUrl.value.trim()));
-    els.manualDeviceId.addEventListener('change', () => localStorage.setItem('govee_device_id', els.manualDeviceId.value.trim()));
-    els.apiReportsCelsius.addEventListener('change', () => localStorage.setItem('govee_api_c', String(els.apiReportsCelsius.checked)));
-
-    // ---------- Helpers ----------
-    function showError(msg) {
-      if (!msg) {
-        els.errorBox.classList.add('hidden');
-        els.errorBox.textContent = '';
-        return;
-      }
-      els.errorBox.textContent = msg;
-      els.errorBox.classList.remove('hidden');
-      els.statusDot.className = 'status-dot error';
-    }
-
-    function setStatus(text, isOnline = false) {
-      els.statusText.textContent = text;
-      els.statusDot.className = 'status-dot' + (isOnline ? ' online' : '');
-    }
-
-    function cToF(c) { return (c * 9) / 5 + 32; }
-    function fToC(f) { return ((f - 32) * 5) / 9; }
-
-    function formatTemp(tempC) {
-      if (tempC == null || Number.isNaN(tempC)) return '--';
-      const val = state.unit === 'C' ? tempC : cToF(tempC);
-      return `${val.toFixed(1)}°${state.unit}`;
-    }
-
-    function calcDewPointC(tempC, rh) {
-      if (tempC == null || rh == null || rh <= 0) return null;
-      const a = 17.625;
-      const b = 243.04;
-      const gamma = Math.log(rh / 100) + (a * tempC) / (b + tempC);
-      return (b * gamma) / (a - gamma);
-    }
-
-    function comfortLabel(rh) {
-      if (rh == null) return '--';
-      if (rh < 30) return 'Dry';
-      if (rh <= 60) return 'Comfortable';
-      return 'Humid';
-    }
-
-    function makeUuid() {
-      return (crypto && crypto.randomUUID)
+    const cToF = (c) => (c * 9) / 5 + 32;
+    const fToC = (f) => ((f - 32) * 5) / 9;
+    const displayTemp = (c) => (unit === "C" ? c : cToF(c));
+    const uuid = () =>
+      (crypto && crypto.randomUUID)
         ? crypto.randomUUID()
-        : 'req-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+        : `req-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+    function extractNum(val, nestedKey) {
+      if (typeof val === "number") return val;
+      if (val && typeof val === "object" && typeof val[nestedKey] === "number") return val[nestedKey];
+      const n = parseFloat(val);
+      return Number.isNaN(n) ? null : n;
     }
 
-    function extractNumber(val, nestedKey) {
-      if (typeof val === 'number') return val;
-      if (val && typeof val === 'object' && typeof val[nestedKey] === 'number') return val[nestedKey];
-      if (typeof val === 'string' && !Number.isNaN(parseFloat(val))) return parseFloat(val);
-      return null;
+    function setError(msg) {
+      els.errorMsg.textContent = msg || "";
+      els.errorMsg.classList.toggle("show", Boolean(msg));
+      if (msg) els.dot.className = "dot err";
     }
 
-    // ---------- Render UI ----------
-    function renderMetrics() {
-      const { lastTempC, lastHumidity, lastBattery, lastRssi } = state;
+    // ---------- Chart Setup ----------
+    const ctx = document.getElementById("liveChart").getContext("2d");
+    const chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Temperature",
+            data: [],
+            yAxisID: "yTemp",
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56, 189, 248, 0.12)",
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.25,
+            fill: true,
+          },
+          {
+            label: "Humidity",
+            data: [],
+            yAxisID: "yHum",
+            borderColor: "#34d399",
+            backgroundColor: "rgba(52, 211, 153, 0.08)",
+            borderWidth: 2,
+            pointRadius: 2,
+            tension: 0.25,
+            fill: false,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            labels: { color: "#94a3b8", boxWidth: 12 },
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: "#94a3b8", maxTicksLimit: 7 },
+            grid: { color: "rgba(51, 65, 85, 0.45)" },
+          },
+          yTemp: {
+            type: "linear",
+            position: "left",
+            ticks: {
+              color: "#38bdf8",
+              callback: (v) => `${Number(v).toFixed(1)}°${unit}`,
+            },
+            grid: { color: "rgba(51, 65, 85, 0.45)" },
+          },
+          yHum: {
+            type: "linear",
+            position: "right",
+            ticks: {
+              color: "#34d399",
+              callback: (v) => `${Number(v).toFixed(0)}%`,
+            },
+            grid: { drawOnChartArea: false },
+          },
+        },
+      },
+    });
 
-      els.valTemp.textContent = formatTemp(lastTempC);
-      if (lastTempC != null) {
-        const alt = state.unit === 'C' ? `${cToF(lastTempC).toFixed(1)}°F` : `${lastTempC.toFixed(1)}°C`;
-        els.subTemp.textContent = alt;
+    function renderAll() {
+      els.unitBtn.textContent = `°${unit}`;
+      const latest = history[history.length - 1];
+      if (latest) {
+        els.tempVal.textContent =
+          latest.tempC != null ? `${displayTemp(latest.tempC).toFixed(1)}°${unit}` : "--";
+        els.humVal.textContent =
+          latest.hum != null ? `${latest.hum.toFixed(1)}%` : "--";
       }
 
-      els.valHum.textContent = lastHumidity != null ? `${lastHumidity.toFixed(1)}%` : '--';
-      els.subHum.textContent = `Comfort: ${comfortLabel(lastHumidity)}`;
-
-      const dewC = calcDewPointC(lastTempC, lastHumidity);
-      els.valDew.textContent = formatTemp(dewC);
-
-      if (lastBattery != null) {
-        els.valExtra.textContent = `${lastBattery}%`;
-        els.subExtra.textContent = lastRssi != null ? `RSSI: ${lastRssi} dBm` : 'Battery (BLE)';
-      }
-
-      renderChart();
+      chart.data.labels = history.map((p) =>
+        new Date(p.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+      );
+      chart.data.datasets[0].label = `Temperature (°${unit})`;
+      chart.data.datasets[0].data = history.map((p) =>
+        p.tempC != null ? Number(displayTemp(p.tempC).toFixed(2)) : null
+      );
+      chart.data.datasets[1].data = history.map((p) =>
+        p.hum != null ? Number(p.hum.toFixed(2)) : null
+      );
+      chart.update();
     }
 
-    function renderChart() {
-      const pts = state.history;
-      els.chartCount.textContent = pts.length;
-      if (pts.length < 2) {
-        els.sparkline.innerHTML = '';
-        els.chartRange.textContent = pts.length === 1 ? formatTemp(pts[0].tempC) : '--';
-        return;
-      }
-
-      const temps = pts.map(p => (state.unit === 'C' ? p.tempC : cToF(p.tempC)));
-      const min = Math.min(...temps);
-      const max = Math.max(...temps);
-      const pad = Math.max(0.5, (max - min) * 0.15);
-      const lo = min - pad;
-      const hi = max + pad;
-
-      const w = 600;
-      const h = 110;
-      const coords = temps.map((t, i) => {
-        const x = (i / (temps.length - 1)) * w;
-        const y = h - ((t - lo) / (hi - lo)) * (h - 14) - 7;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    // ---------- Govee API ----------
+    async function goveeRequest(path, options = {}) {
+      const res = await fetch(`${BASE_URL}${path}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          "Govee-API-Key": API_KEY,
+          ...(options.headers || {}),
+        },
       });
 
-      const areaPath = `M 0,${h} L ${coords.join(' L ')} L ${w},${h} Z`;
-      const linePath = `M ${coords.join(' L ')}`;
-
-      els.sparkline.innerHTML = `
-        <defs>
-          <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
-            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.0"/>
-          </linearGradient>
-        </defs>
-        <path d="${areaPath}" fill="url(#grad)" />
-        <path d="${linePath}" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" />
-      `;
-      els.chartRange.textContent = `Min ${min.toFixed(1)}°${state.unit} · Max ${max.toFixed(1)}°${state.unit}`;
-    }
-
-    function recordReading({ tempC, humidity, battery = null, rssi = null, sourceLabel = 'Online' }) {
-      state.lastTempC = tempC;
-      state.lastHumidity = humidity;
-      if (battery != null) state.lastBattery = battery;
-      if (rssi != null) state.lastRssi = rssi;
-
-      if (tempC != null) {
-        state.history.push({ ts: Date.now(), tempC, humidity });
-        if (state.history.length > 60) state.history.shift();
-      }
-
-      setStatus(sourceLabel, true);
-      els.lastUpdated.textContent = `Updated ${new Date().toLocaleTimeString()}`;
-      showError(null);
-      renderMetrics();
-    }
-
-    // ---------- Unit & Tab Controls ----------
-    function updateUnitUI() {
-      els.btnC.classList.toggle('active', state.unit === 'C');
-      els.btnF.classList.toggle('active', state.unit === 'F');
-      localStorage.setItem('govee_unit', state.unit);
-      renderMetrics();
-    }
-
-    els.btnC.addEventListener('click', () => { state.unit = 'C'; updateUnitUI(); });
-    els.btnF.addEventListener('click', () => { state.unit = 'F'; updateUnitUI(); });
-    updateUnitUI();
-
-    els.tabCloud.addEventListener('click', () => {
-      els.tabCloud.classList.add('active');
-      els.tabBle.classList.remove('active');
-      els.panelCloud.classList.remove('hidden');
-      els.panelBle.classList.add('hidden');
-    });
-
-    els.tabBle.addEventListener('click', () => {
-      els.tabBle.classList.add('active');
-      els.tabCloud.classList.remove('active');
-      els.panelBle.classList.remove('hidden');
-      els.panelCloud.classList.add('hidden');
-    });
-
-    // ---------- Cloud API (Govee OpenAPI v1) ----------
-    function getApiBase() {
-      const proxy = els.proxyUrl.value.trim().replace(/\/+$/, '');
-      return proxy || 'https://openapi.api.govee.com';
-    }
-
-    async function goveeFetch(path, options = {}) {
-      const key = els.apiKey.value.trim();
-      if (!key) throw new Error('Enter your Govee API key first.');
-
-      const url = `${getApiBase()}${path}`;
-      try {
-        const res = await fetch(url, {
-          ...options,
-          headers: {
-            'Content-Type': 'application/json',
-            'Govee-API-Key': key,
-            ...(options.headers || {}),
-          },
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data.message || data.msg || `HTTP ${res.status}`);
-        }
-        return data;
-      } catch (err) {
-        if (err instanceof TypeError && err.message.toLowerCase().includes('fetch')) {
-          throw new Error(
-            'Network/CORS error: Govee blocked the direct browser request. Add a Cloudflare Worker CORS Proxy URL above or switch to Web Bluetooth.'
-          );
-        }
+      if (res.status === 429) {
+        const reset = res.headers.get("API-RateLimit-Reset") || res.headers.get("X-RateLimit-Reset");
+        const err = new Error("Rate limited by Govee API — slowing down briefly.");
+        err.status = 429;
+        err.reset = reset ? Number(reset) : null;
         throw err;
       }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || data.msg || `HTTP ${res.status}`);
+      return data;
     }
 
-    els.btnDiscover.addEventListener('click', async () => {
-      showError(null);
-      setStatus('Searching Govee account for H5179 devices...');
+    async function discoverDevice() {
+      const res = await goveeRequest("/router/api/v1/user/devices", { method: "GET" });
+      const list = Array.isArray(res.data) ? res.data : [];
+      const dev = list.find((d) => d.sku === "H5179") || list[0];
+      if (!dev) throw new Error("No Govee devices found for this API key.");
+      deviceId = dev.device;
+      deviceSku = dev.sku;
+    }
+
+    function scheduleNext(delayMs) {
+      clearTimeout(timerId);
+      timerId = setTimeout(pollOnce, delayMs);
+    }
+
+    async function pollOnce() {
+      if (inFlight) return;
+      inFlight = true;
+      els.refreshBtn.disabled = true;
+
       try {
-        const res = await goveeFetch('/router/api/v1/user/devices', { method: 'GET' });
-        const allDevices = Array.isArray(res.data) ? res.data : [];
-        const h5179s = allDevices.filter(d => d.sku === 'H5179');
-        const list = h5179s.length ? h5179s : allDevices;
+        if (!deviceId) await discoverDevice();
 
-        if (!list.length) {
-          throw new Error('No devices returned for this API key.');
-        }
-
-        els.deviceSelect.innerHTML = '';
-        list.forEach(d => {
-          const opt = document.createElement('option');
-          opt.value = d.device;
-          opt.dataset.sku = d.sku;
-          opt.textContent = `${d.deviceName || d.sku} (${d.sku} · ${d.device})`;
-          els.deviceSelect.appendChild(opt);
-        });
-
-        els.deviceSelectWrap.classList.remove('hidden');
-        els.manualDeviceId.value = list[0].device;
-        localStorage.setItem('govee_device_id', list[0].device);
-        await fetchCloudState();
-      } catch (err) {
-        showError(err.message);
-        setStatus('Discovery failed');
-      }
-    });
-
-    els.deviceSelect.addEventListener('change', () => {
-      els.manualDeviceId.value = els.deviceSelect.value;
-      localStorage.setItem('govee_device_id', els.deviceSelect.value);
-      fetchCloudState();
-    });
-
-    async function fetchCloudState() {
-      const deviceId = els.manualDeviceId.value.trim() || els.deviceSelect.value;
-      if (!deviceId) {
-        showError('Click "Find H5179 Sensors" or enter your Device ID first.');
-        return;
-      }
-      const selectedOpt = els.deviceSelect.selectedOptions[0];
-      const sku = (selectedOpt && selectedOpt.dataset.sku) || 'H5179';
-
-      setStatus('Fetching cloud state...');
-      try {
-        const res = await goveeFetch('/router/api/v1/device/state', {
-          method: 'POST',
+        const res = await goveeRequest("/router/api/v1/device/state", {
+          method: "POST",
           body: JSON.stringify({
-            requestId: makeUuid(),
-            payload: { sku, device: deviceId },
+            requestId: uuid(),
+            payload: { sku: deviceSku, device: deviceId },
           }),
         });
 
         const caps = res?.payload?.capabilities || [];
-        const onlineCap = caps.find(c => c.instance === 'online');
-        const tempCap = caps.find(c => c.instance === 'sensorTemperature');
-        const humCap = caps.find(c => c.instance === 'sensorHumidity');
+        const tempCap = caps.find((c) => c.instance === "sensorTemperature");
+        const humCap = caps.find((c) => c.instance === "sensorHumidity");
 
-        const isOnline = onlineCap ? Boolean(onlineCap.state?.value) : true;
-        const rawTemp = extractNumber(tempCap?.state?.value, 'currentTemperature');
-        const rawHum = extractNumber(humCap?.state?.value, 'currentHumidity');
-
+        const rawTemp = extractNum(tempCap?.state?.value, "currentTemperature");
+        const rawHum = extractNum(humCap?.state?.value, "currentHumidity");
         if (rawTemp == null && rawHum == null) {
-          throw new Error('Device responded, but no temperature/humidity capabilities were found.');
+          throw new Error("No temperature/humidity data returned.");
         }
 
-        const tempC = rawTemp == null
-          ? null
-          : (els.apiReportsCelsius.checked ? rawTemp : fToC(rawTemp));
+        const tempC = rawTemp == null ? null : (API_RETURNS_CELSIUS ? rawTemp : fToC(rawTemp));
+        const now = Date.now();
 
-        els.valExtra.textContent = isOnline ? 'Online' : 'Offline';
-        els.subExtra.textContent = `Cloud API (${sku})`;
+        history.push({ ts: now, tempC, hum: rawHum });
+        if (history.length > MAX_POINTS) history.shift();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); } catch {}
 
-        recordReading({
-          tempC,
-          humidity: rawHum,
-          sourceLabel: isOnline ? `Wi-Fi Connected (${sku})` : `Offline — Last Known (${sku})`,
-        });
+        setError(null);
+        els.dot.className = "dot ok";
+        els.status.textContent = `Updated ${new Date(now).toLocaleTimeString()}`;
+        renderAll();
+        scheduleNext(REFRESH_MS);
       } catch (err) {
-        showError(err.message);
-        setStatus('Cloud fetch error');
+        let msg = err.message;
+        if (err instanceof TypeError && msg.toLowerCase().includes("fetch")) {
+          msg = "Blocked by CORS. Set PROXY_URL in index.html to your Cloudflare Worker URL.";
+        }
+        setError(msg);
+        els.status.textContent = "Error";
+
+        // Back off if rate-limited, otherwise retry on normal cadence
+        const backoff = err.status === 429 ? 30000 : Math.max(REFRESH_MS, 15000);
+        scheduleNext(backoff);
+      } finally {
+        inFlight = false;
+        els.refreshBtn.disabled = false;
       }
     }
 
-    els.btnFetchNow.addEventListener('click', fetchCloudState);
-
-    els.btnTogglePoll.addEventListener('click', () => {
-      if (state.pollTimer) {
-        clearInterval(state.pollTimer);
-        state.pollTimer = null;
-        els.btnTogglePoll.textContent = 'Start Auto-Refresh (60s)';
-      } else {
-        fetchCloudState();
-        state.pollTimer = setInterval(fetchCloudState, 60000);
-        els.btnTogglePoll.textContent = 'Stop Auto-Refresh';
-      }
+    els.unitBtn.addEventListener("click", () => {
+      unit = unit === "C" ? "F" : "C";
+      localStorage.setItem("h5179_unit", unit);
+      renderAll();
     });
 
-    // ---------- Web Bluetooth (Direct H5179 BLE Advertisement Decoder) ----------
-    // H5179 broadcasts 9 bytes under Company ID 0x8801:
-    // bytes 4..5: int16 LE temperature * 100 (°C)
-    // bytes 6..7: uint16 LE humidity * 100 (%RH)
-    // byte 8: uint8 battery (%)
-    function decodeH5179ManufacturerData(dataView) {
-      if (!dataView || dataView.byteLength < 9) return null;
-      const tempC = dataView.getInt16(4, true) / 100;
-      const humidity = dataView.getUint16(6, true) / 100;
-      const battery = dataView.getUint8(8);
-      if (tempC < -40 || tempC > 85 || humidity < 0 || humidity > 100) return null;
-      return { tempC, humidity, battery };
-    }
-
-    async function startBleScan(acceptAll = false) {
-      showError(null);
-      if (!navigator.bluetooth) {
-        showError('Web Bluetooth is not supported in this browser. Use Chrome or Edge over HTTPS.');
-        return;
-      }
-
-      stopBleScan();
-
-      try {
-        const requestOptions = acceptAll
-          ? { acceptAllDevices: true, optionalManufacturerData: [0x8801, 0x0188] }
-          : {
-              filters: [
-                { namePrefix: 'Govee_H5179' },
-                { namePrefix: 'GVH5179' },
-                { namePrefix: 'H5179' },
-              ],
-              optionalManufacturerData: [0x8801, 0x0188],
-            };
-
-        const device = await navigator.bluetooth.requestDevice(requestOptions);
-
-        if (typeof device.watchAdvertisements !== 'function') {
-          throw new Error(
-            'Your browser needs "Experimental Web Platform features" enabled at chrome://flags/#enable-experimental-web-platform-features to read BLE broadcasts.'
-          );
-        }
-
-        state.bleAbortController = new AbortController();
-        setStatus(`Listening for BLE broadcasts from ${device.name || 'H5179'}...`);
-        els.btnBleStop.classList.remove('hidden');
-
-        device.addEventListener('advertisementreceived', (event) => {
-          const dv = event.manufacturerData.get(0x8801) || event.manufacturerData.get(0x0188);
-          const decoded = decodeH5179ManufacturerData(dv);
-          if (!decoded) return;
-
-          recordReading({
-            tempC: decoded.tempC,
-            humidity: decoded.humidity,
-            battery: decoded.battery,
-            rssi: event.rssi,
-            sourceLabel: `BLE Live (${device.name || 'H5179'})`,
-          });
-        }, { signal: state.bleAbortController.signal });
-
-        await device.watchAdvertisements({ signal: state.bleAbortController.signal });
-      } catch (err) {
-        if (err.name !== 'NotFoundError' && err.name !== 'AbortError') {
-          showError(err.message);
-          setStatus('BLE error');
-        }
-        stopBleScan();
-      }
-    }
-
-    function stopBleScan() {
-      if (state.bleAbortController) {
-        state.bleAbortController.abort();
-        state.bleAbortController = null;
-      }
-      els.btnBleStop.classList.add('hidden');
-    }
-
-    els.btnBleConnect.addEventListener('click', () => startBleScan(false));
-    els.btnBleAny.addEventListener('click', () => startBleScan(true));
-    els.btnBleStop.addEventListener('click', () => {
-      stopBleScan();
-      setStatus('BLE listener stopped');
+    els.refreshBtn.addEventListener("click", () => {
+      clearTimeout(timerId);
+      pollOnce();
     });
+
+    renderAll();
+    pollOnce();
   </script>
 </body>
 </html>
